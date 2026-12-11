@@ -18,9 +18,27 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; }
         .container { width: 100%; max-width: 520px; }
-        .header { text-align: center; margin-bottom: 22px; }
+        .header { text-align: center; margin-bottom: 18px; }
         .header h1 { font-size: 1.5rem; margin-bottom: 6px; }
+        .status-row { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
         .status { display: inline-block; font-size: 0.8rem; color: var(--success); background: rgba(16, 185, 129, 0.12); padding: 4px 10px; border-radius: 99px; }
+        .role-badge { display: inline-block; font-size: 0.78rem; padding: 4px 10px; border-radius: 99px; font-weight: 600; }
+        .role-viewer { color: var(--muted); background: rgba(148, 163, 184, 0.14); }
+        .role-admin { color: var(--warn); background: rgba(245, 158, 11, 0.16); }
+
+        .admin-bar {
+            background: var(--card); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            border: 1px solid rgba(255,255,255,0.06); font-size: 0.85rem;
+        }
+        .btn-admin {
+            background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+            padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+        }
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35);
+            padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+        }
 
         .next-card {
             background: linear-gradient(135deg, #0284c7, #2563eb);
@@ -82,22 +100,35 @@
             background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,0.12);
             padding: 8px 12px; border-radius: 9px; font-size: 0.82rem; cursor: pointer;
         }
+        .admin-only { display: none; }
+        body.is-admin .admin-only { display: block; }
+        body.is-admin .admin-only-flex { display: flex; }
+        .admin-only-flex { display: none; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>🌙 Gece Görev Çetelesi</h1>
-            <span class="status" id="statusText">Buluta bağlanıyor...</span>
+            <div class="status-row">
+                <span class="status" id="statusText">Buluta bağlanıyor...</span>
+                <span class="role-badge role-viewer" id="roleBadge">👀 İzleyici Modu</span>
+            </div>
+        </div>
+
+        <div class="admin-bar">
+            <span id="adminInfo" style="color: var(--muted);">Değişiklik için yönetici girişi gerekir.</span>
+            <button class="btn-admin" id="loginBtn" onclick="yoneticiGiris()">Yönetici Girişi</button>
+            <button class="btn-logout admin-only" id="logoutBtn" onclick="yoneticiCikis()">Çıkış Yap</button>
         </div>
 
         <div class="next-card">
             <div class="next-label">Sıradaki Görevli</div>
             <div class="next-name" id="nextName">-</div>
-            <button class="btn-main" onclick="siradakineTikAt()">✅ Sıradaki Kişiye Tik At (+1)</button>
+            <button class="btn-main admin-only" onclick="siradakineTikAt()">✅ Sıradaki Kişiye Tik At (+1)</button>
         </div>
 
-        <div class="sub-box">
+        <div class="sub-box admin-only">
             <div class="sub-title">🔄 Sırası Gelenin Yerine Başkası Geldi</div>
             <div class="sub-row">
                 <select id="gelemeyenSelect"></select>
@@ -110,13 +141,14 @@
 
         <div class="footer-actions">
             <button class="btn-ghost" onclick="yenile()">Şimdi Yenile</button>
-            <button class="btn-ghost" onclick="sifirla()">Listeyi Sıfırla</button>
+            <button class="btn-ghost admin-only" onclick="sifirla()">Listeyi Sıfırla</button>
         </div>
     </div>
 
     <script>
         const FIREBASE_DB_URL = "https://gece-cetele-default-rtdb.europe-west1.firebasedatabase.app";
         const ENDPOINT = `${FIREBASE_DB_URL}/cetelesi.json`;
+        const YONETICI_SIFRESI = "39212";
 
         const VARSAYILAN = {
             sonKisi: null,
@@ -131,6 +163,54 @@
         };
 
         let guncelVeri = JSON.parse(JSON.stringify(VARSAYILAN));
+        let yoneticiMi = sessionStorage.getItem("gece_cetele_admin") === "1";
+
+        function yoneticiModunuUygula() {
+            const badge = document.getElementById("roleBadge");
+            const loginBtn = document.getElementById("loginBtn");
+            const adminInfo = document.getElementById("adminInfo");
+
+            if (yoneticiMi) {
+                document.body.classList.add("is-admin");
+                badge.className = "role-badge role-admin";
+                badge.innerText = "🛠️ Yönetici Modu";
+                loginBtn.style.display = "none";
+                adminInfo.innerText = "Yönetici yetkisi aktif.";
+            } else {
+                document.body.classList.remove("is-admin");
+                badge.className = "role-badge role-viewer";
+                badge.innerText = "👀 İzleyici Modu";
+                loginBtn.style.display = "inline-block";
+                adminInfo.innerText = "Değişiklik için yönetici girişi gerekir.";
+            }
+            ciz(guncelVeri);
+        }
+
+        function yoneticiGiris() {
+            const girilen = prompt("Yönetici şifresini gir:");
+            if (girilen === null) return;
+            if (girilen === YONETICI_SIFRESI) {
+                yoneticiMi = true;
+                sessionStorage.setItem("gece_cetele_admin", "1");
+                yoneticiModunuUygula();
+            } else {
+                alert("Şifre hatalı.");
+            }
+        }
+
+        function yoneticiCikis() {
+            yoneticiMi = false;
+            sessionStorage.removeItem("gece_cetele_admin");
+            yoneticiModunuUygula();
+        }
+
+        function yetkiKontrol() {
+            if (!yoneticiMi) {
+                alert("Bu işlemi sadece yönetici yapabilir.");
+                return false;
+            }
+            return true;
+        }
 
         async function buluttanYukle() {
             const statusEl = document.getElementById("statusText");
@@ -138,7 +218,9 @@
                 const res = await fetch(ENDPOINT);
                 const data = await res.json();
                 if (!data || !Array.isArray(data.liste)) {
-                    await bulutaKaydet(JSON.parse(JSON.stringify(VARSAYILAN)));
+                    if (yoneticiMi) {
+                        await bulutaKaydet(JSON.parse(JSON.stringify(VARSAYILAN)));
+                    }
                     return;
                 }
                 guncelVeri = {
@@ -156,6 +238,7 @@
         }
 
         async function bulutaKaydet(veri) {
+            if (!yetkiKontrol()) return;
             guncelVeri = veri;
             ciz(guncelVeri);
             await fetch(ENDPOINT, {
@@ -190,6 +273,7 @@
         }
 
         async function siradakineTikAt() {
+            if (!yetkiKontrol()) return;
             const veri = JSON.parse(JSON.stringify(guncelVeri));
             const kisi = siradakiKisiyiBul(veri);
             kisi.tik += 1;
@@ -199,6 +283,7 @@
         }
 
         async function degistir(isim, fark) {
+            if (!yetkiKontrol()) return;
             const veri = JSON.parse(JSON.stringify(guncelVeri));
             const kisi = veri.liste.find(k => k.isim === isim);
             if (!kisi) return;
@@ -213,6 +298,7 @@
         }
 
         async function yerineKaydet() {
+            if (!yetkiKontrol()) return;
             const gelemeyenIsim = document.getElementById("gelemeyenSelect").value;
             const gelenIsim = document.getElementById("gelenSelect").value;
             if (!gelemeyenIsim || !gelenIsim) return;
@@ -229,6 +315,7 @@
         }
 
         async function sifirla() {
+            if (!yetkiKontrol()) return;
             if (confirm("Tüm tik sayıları ve öncelikler bulutta sıfırlansın mı?")) {
                 await bulutaKaydet(JSON.parse(JSON.stringify(VARSAYILAN)));
             }
@@ -259,6 +346,14 @@
                 const isPriority = veri.oncelikliKisi === kisi.isim;
                 const tikler = kisi.tik > 0 ? "✅".repeat(kisi.tik) : '<span style="color:#64748b;font-size:0.85rem;">Henüz yok</span>';
 
+                const butonlarHtml = yoneticiMi
+                    ? `
+                        <button class="btn-icon btn-minus" onclick="degistir('${kisi.isim}', -1)">-</button>
+                        <span class="count">${kisi.tik}</span>
+                        <button class="btn-icon btn-add" onclick="degistir('${kisi.isim}', 1)">+</button>
+                      `
+                    : `<span class="count">${kisi.tik}</span>`;
+
                 listEl.innerHTML += `
                     <div class="person-card ${isNext ? "is-next" : ""}">
                         <div class="info">
@@ -271,15 +366,14 @@
                             <div class="ticks">${tikler}</div>
                         </div>
                         <div class="controls">
-                            <button class="btn-icon btn-minus" onclick="degistir('${kisi.isim}', -1)">-</button>
-                            <span class="count">${kisi.tik}</span>
-                            <button class="btn-icon btn-add" onclick="degistir('${kisi.isim}', 1)">+</button>
+                            ${butonlarHtml}
                         </div>
                     </div>
                 `;
             });
         }
 
+        yoneticiModunuUygula();
         buluttanYukle();
         setInterval(buluttanYukle, 5000);
     </script>
