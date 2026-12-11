@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gece Görev Çetelesi (Bulut)</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --warn: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 520px; }
+        .header { text-align: center; margin-bottom: 22px; }
+        .header h1 { font-size: 1.5rem; margin-bottom: 6px; }
+        .status { display: inline-block; font-size: 0.8rem; color: var(--success); background: rgba(16, 185, 129, 0.12); padding: 4px 10px; border-radius: 99px; }
+
+        .next-card {
+            background: linear-gradient(135deg, #0284c7, #2563eb);
+            border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 18px;
+            box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.35);
+        }
+        .next-label { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.9; }
+        .next-name { font-size: 2.2rem; font-weight: 800; margin: 8px 0 14px; }
+        .btn-main {
+            background: #fff; color: #0f172a; border: none; padding: 12px 20px;
+            border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; width: 100%;
+        }
+        .btn-main:active { transform: scale(0.99); }
+
+        .sub-box {
+            background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 18px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .sub-title { font-size: 0.85rem; font-weight: 700; color: var(--warn); margin-bottom: 10px; }
+        .sub-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        select, .btn-sub-action {
+            padding: 9px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12);
+            background: #0f172a; color: var(--text); font-size: 0.9rem;
+        }
+        select { flex: 1; min-width: 110px; }
+        .btn-sub-action {
+            background: var(--warn); color: #0f172a; font-weight: 700; border: none; cursor: pointer;
+        }
+
+        .list { display: flex; flex-direction: column; gap: 12px; }
+        .person-card {
+            background: var(--card); border-radius: 14px; padding: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .person-card.is-next { border: 1.5px solid var(--accent); }
+        .info { display: flex; flex-direction: column; gap: 6px; }
+        .name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .name { font-size: 1.15rem; font-weight: 600; }
+        .badge {
+            background: rgba(56, 189, 248, 0.15); color: var(--accent);
+            font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; font-weight: 700;
+        }
+        .badge-warn {
+            background: rgba(245, 158, 11, 0.18); color: var(--warn);
+            font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; font-weight: 700;
+        }
+        .ticks { font-size: 0.95rem; letter-spacing: 2px; min-height: 22px; }
+        .controls { display: flex; align-items: center; gap: 8px; }
+        .count { font-size: 1.2rem; font-weight: 700; min-width: 28px; text-align: center; color: var(--muted); }
+        .btn-icon {
+            width: 36px; height: 36px; border-radius: 10px; border: none;
+            font-size: 1.2rem; font-weight: bold; cursor: pointer; color: #fff;
+        }
+        .btn-add { background: var(--success); }
+        .btn-minus { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .footer-actions { margin-top: 18px; display: flex; justify-content: space-between; gap: 10px; }
+        .btn-ghost {
+            background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,0.12);
+            padding: 8px 12px; border-radius: 9px; font-size: 0.82rem; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌙 Gece Görev Çetelesi</h1>
+            <span class="status" id="statusText">Buluta bağlanıyor...</span>
+        </div>
+
+        <div class="next-card">
+            <div class="next-label">Sıradaki Görevli</div>
+            <div class="next-name" id="nextName">-</div>
+            <button class="btn-main" onclick="siradakineTikAt()">✅ Sıradaki Kişiye Tik At (+1)</button>
+        </div>
+
+        <div class="sub-box">
+            <div class="sub-title">🔄 Sırası Gelenin Yerine Başkası Geldi</div>
+            <div class="sub-row">
+                <select id="gelemeyenSelect"></select>
+                <select id="gelenSelect"></select>
+                <button class="btn-sub-action" onclick="yerineKaydet()">Kaydet</button>
+            </div>
+        </div>
+
+        <div class="list" id="personList"></div>
+
+        <div class="footer-actions">
+            <button class="btn-ghost" onclick="yenile()">Şimdi Yenile</button>
+            <button class="btn-ghost" onclick="sifirla()">Listeyi Sıfırla</button>
+        </div>
+    </div>
+
+    <script>
+        const FIREBASE_DB_URL = "https://gece-cetele-default-rtdb.europe-west1.firebasedatabase.app";
+        const ENDPOINT = `${FIREBASE_DB_URL}/cetelesi.json`;
+
+        const VARSAYILAN = {
+            sonKisi: null,
+            oncelikliKisi: null,
+            liste: [
+                { isim: "Erdal", tik: 0 },
+                { isim: "Semih", tik: 0 },
+                { isim: "Tunahan", tik: 0 },
+                { isim: "Ahmet", tik: 0 },
+                { isim: "Ramazan", tik: 0 }
+            ]
+        };
+
+        let guncelVeri = JSON.parse(JSON.stringify(VARSAYILAN));
+
+        async function buluttanYukle() {
+            const statusEl = document.getElementById("statusText");
+            try {
+                const res = await fetch(ENDPOINT);
+                const data = await res.json();
+                if (!data || !Array.isArray(data.liste)) {
+                    await bulutaKaydet(JSON.parse(JSON.stringify(VARSAYILAN)));
+                    return;
+                }
+                guncelVeri = {
+                    sonKisi: data.sonKisi || null,
+                    oncelikliKisi: data.oncelikliKisi || null,
+                    liste: data.liste
+                };
+                statusEl.style.color = "#10b981";
+                statusEl.innerText = "Bulut Senkronize • PC Gerekmez";
+                ciz(guncelVeri);
+            } catch (e) {
+                statusEl.style.color = "#ef4444";
+                statusEl.innerText = "Bağlantı hatası";
+            }
+        }
+
+        async function bulutaKaydet(veri) {
+            guncelVeri = veri;
+            ciz(guncelVeri);
+            await fetch(ENDPOINT, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(veri)
+            });
+        }
+
+        function siradakiKisiyiBul(veri) {
+            const { liste, sonKisi, oncelikliKisi } = veri;
+            const minTik = Math.min(...liste.map(k => k.tik));
+
+            if (oncelikliKisi) {
+                const oncelikli = liste.find(k => k.isim === oncelikliKisi);
+                if (oncelikli && oncelikli.tik === minTik) return oncelikli;
+            }
+
+            const adaylar = liste.filter(k => k.tik === minTik);
+            if (adaylar.length === 1) return adaylar[0];
+
+            if (sonKisi) {
+                const sonIdx = liste.findIndex(k => k.isim === sonKisi);
+                if (sonIdx !== -1) {
+                    for (let offset = 1; offset <= liste.length; offset++) {
+                        const aday = liste[(sonIdx + offset) % liste.length];
+                        if (aday.tik === minTik && aday.isim !== sonKisi) return aday;
+                    }
+                }
+            }
+            return adaylar[0];
+        }
+
+        async function siradakineTikAt() {
+            const veri = JSON.parse(JSON.stringify(guncelVeri));
+            const kisi = siradakiKisiyiBul(veri);
+            kisi.tik += 1;
+            veri.sonKisi = kisi.isim;
+            if (veri.oncelikliKisi === kisi.isim) veri.oncelikliKisi = null;
+            await bulutaKaydet(veri);
+        }
+
+        async function degistir(isim, fark) {
+            const veri = JSON.parse(JSON.stringify(guncelVeri));
+            const kisi = veri.liste.find(k => k.isim === isim);
+            if (!kisi) return;
+            if (fark > 0) {
+                kisi.tik += 1;
+                veri.sonKisi = kisi.isim;
+                if (veri.oncelikliKisi === kisi.isim) veri.oncelikliKisi = null;
+            } else if (kisi.tik > 0) {
+                kisi.tik -= 1;
+            }
+            await bulutaKaydet(veri);
+        }
+
+        async function yerineKaydet() {
+            const gelemeyenIsim = document.getElementById("gelemeyenSelect").value;
+            const gelenIsim = document.getElementById("gelenSelect").value;
+            if (!gelemeyenIsim || !gelenIsim) return;
+            if (gelemeyenIsim === gelenIsim) {
+                alert("Gelemeyen ve yerine gelen kişi aynı olamaz.");
+                return;
+            }
+            const veri = JSON.parse(JSON.stringify(guncelVeri));
+            const gelen = veri.liste.find(k => k.isim === gelenIsim);
+            gelen.tik += 1;
+            veri.sonKisi = gelen.isim;
+            veri.oncelikliKisi = gelemeyenIsim;
+            await bulutaKaydet(veri);
+        }
+
+        async function sifirla() {
+            if (confirm("Tüm tik sayıları ve öncelikler bulutta sıfırlansın mı?")) {
+                await bulutaKaydet(JSON.parse(JSON.stringify(VARSAYILAN)));
+            }
+        }
+
+        function yenile() {
+            buluttanYukle();
+        }
+
+        function ciz(veri) {
+            const siradaki = siradakiKisiyiBul(veri);
+            document.getElementById("nextName").innerText = siradaki.isim;
+
+            const gSel = document.getElementById("gelemeyenSelect");
+            const ySel = document.getElementById("gelenSelect");
+            const oncekiG = gSel.value || siradaki.isim;
+            const oncekiY = ySel.value;
+
+            gSel.innerHTML = veri.liste.map(k => `<option value="${k.isim}">${k.isim} (Gelemedi)</option>`).join("");
+            ySel.innerHTML = veri.liste.map(k => `<option value="${k.isim}">${k.isim} (Yerine Geldi)</option>`).join("");
+            gSel.value = oncekiG;
+            if (oncekiY) ySel.value = oncekiY;
+
+            const listEl = document.getElementById("personList");
+            listEl.innerHTML = "";
+            veri.liste.forEach((kisi, idx) => {
+                const isNext = kisi.isim === siradaki.isim;
+                const isPriority = veri.oncelikliKisi === kisi.isim;
+                const tikler = kisi.tik > 0 ? "✅".repeat(kisi.tik) : '<span style="color:#64748b;font-size:0.85rem;">Henüz yok</span>';
+
+                listEl.innerHTML += `
+                    <div class="person-card ${isNext ? "is-next" : ""}">
+                        <div class="info">
+                            <div class="name-row">
+                                <span style="color:#64748b; font-weight:600;">#${idx + 1}</span>
+                                <span class="name">${kisi.isim}</span>
+                                ${isNext ? '<span class="badge">SIRADA</span>' : ""}
+                                ${isPriority ? '<span class="badge-warn">ÖNCELİKLİ</span>' : ""}
+                            </div>
+                            <div class="ticks">${tikler}</div>
+                        </div>
+                        <div class="controls">
+                            <button class="btn-icon btn-minus" onclick="degistir('${kisi.isim}', -1)">-</button>
+                            <span class="count">${kisi.tik}</span>
+                            <button class="btn-icon btn-add" onclick="degistir('${kisi.isim}', 1)">+</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        buluttanYukle();
+        setInterval(buluttanYukle, 5000);
+    </script>
+</body>
+</html>
